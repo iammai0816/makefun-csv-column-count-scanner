@@ -27,6 +27,11 @@
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
+// The only three bytes that mean anything to the scanner.
+const LF = 10;
+const QUOTE = 34;
+const COMMA = 44;
+
 function countFields(data: Buffer): number[] {
   const counts: number[] = [];
   let fields = 1;
@@ -34,17 +39,17 @@ function countFields(data: Buffer): number[] {
   const n = data.length;
   for (let i = 0; i < n; i++) {
     const b = data[i];
-    if (b === 34) {
+    if (b === QUOTE) {
       // Double-quote: doubled inside quotes is one literal quote.
-      if (inQuotes && i + 1 < n && data[i + 1] === 34) {
+      if (inQuotes && i + 1 < n && data[i + 1] === QUOTE) {
         i++; // consume the second quote of the pair as well
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (b === 44) {
+    } else if (b === COMMA) {
       // Comma: a field boundary only outside quotes.
       if (!inQuotes) fields++;
-    } else if (b === 10) {
+    } else if (b === LF) {
       // LF: the line is done; the next starts with the flag off.
       counts.push(fields);
       fields = 1;
@@ -54,7 +59,7 @@ function countFields(data: Buffer): number[] {
   }
   // The brief guarantees a trailing LF; if a file ever lacked one, its
   // last partial line still gets counted rather than dropped.
-  if (n > 0 && data[n - 1] !== 10) counts.push(fields);
+  if (n > 0 && data[n - 1] !== LF) counts.push(fields);
   return counts;
 }
 
